@@ -1,0 +1,722 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>OddRadar UA • Кривая кэфа и аналоги</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    :root {
+      --bg: #0a0c10;
+      --surface: #10141c;
+      --surface-2: #161b26;
+      --border: rgba(255, 255, 255, 0.08);
+      --text: #f3f6fb;
+      --muted: #828da2;
+      --green: #16c784;
+      --green-bg: rgba(22, 199, 132, 0.14);
+      --red: #ea3943;
+      --red-bg: rgba(234, 57, 67, 0.14);
+      --amber: #f5a623;
+      --amber-bg: rgba(245, 166, 35, 0.15);
+      --blue: #60a5fa;
+      --blue-bg: rgba(96, 165, 250, 0.14);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, Inter, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding-bottom: 84px;
+      line-height: 1.35;
+    }
+
+    .top-header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(10, 12, 16, 0.95);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 14px;
+    }
+
+    .top-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .brand-title { font-size: 16px; font-weight: 700; letter-spacing: -0.02em; }
+
+    .market-bar {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .market-bar::-webkit-scrollbar { display: none; }
+
+    .mk-btn {
+      flex: 0 0 auto;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 5px 10px;
+      border-radius: 7px;
+      cursor: pointer;
+    }
+
+    .mk-btn.active {
+      background: var(--surface-2);
+      color: var(--text);
+      border-color: rgba(255, 255, 255, 0.25);
+    }
+
+    .wrap { padding: 12px 14px; }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 10px;
+    }
+
+    .card-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .card-title {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
+    .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-bottom: 8px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 8px; }
+
+    .lbl { display: block; font-size: 10px; color: var(--muted); margin-bottom: 3px; }
+
+    .inp {
+      width: 100%;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 7px 8px;
+      font-size: 12px;
+      outline: none;
+    }
+
+    .chart-box {
+      position: relative;
+      width: 100%;
+      height: 170px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      margin-bottom: 8px;
+    }
+
+    canvas#oddChart { width: 100%; height: 100%; display: block; }
+
+    .point-row {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 6px;
+    }
+
+    .pt-mini {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 5px;
+      text-align: center;
+    }
+
+    .pt-lbl { font-size: 9.5px; color: var(--muted); }
+    .pt-inp {
+      width: 100%;
+      background: transparent;
+      border: none;
+      color: var(--text);
+      font-size: 11.5px;
+      font-weight: 700;
+      text-align: center;
+      outline: none;
+      margin-top: 2px;
+    }
+
+    .pill {
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 6px;
+      white-space: nowrap;
+    }
+    .pill-up { background: var(--green-bg); color: var(--green); }
+    .pill-dn { background: var(--red-bg); color: var(--red); }
+    .pill-neu { background: var(--amber-bg); color: var(--amber); }
+    .pill-info { background: var(--blue-bg); color: var(--blue); }
+
+    .peer-card {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 8px 10px;
+      margin-bottom: 7px;
+      font-size: 11.5px;
+    }
+    .peer-card:last-child { margin-bottom: 0; }
+
+    .peer-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .peer-add {
+      display: grid;
+      grid-template-columns: 1.3fr 0.7fr 0.7fr 0.7fr auto;
+      gap: 5px;
+      margin-top: 8px;
+    }
+
+    .mini-btn {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 5px 8px;
+      border-radius: 7px;
+      cursor: pointer;
+    }
+
+    .verdict-box {
+      background: var(--surface-2);
+      border: 1px solid rgba(22, 199, 132, 0.28);
+      border-radius: 10px;
+      padding: 10px;
+      font-size: 12px;
+      white-space: pre-line;
+      color: #e6eef8;
+    }
+
+    .bottom-bar {
+      position: fixed;
+      left: 0; right: 0; bottom: 0;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      padding: 10px 14px;
+      background: rgba(10, 12, 16, 0.96);
+      backdrop-filter: blur(12px);
+      border-top: 1px solid var(--border);
+      z-index: 25;
+    }
+
+    .btn-sec {
+      background: var(--surface-2); color: var(--text);
+      border: 1px solid var(--border); border-radius: 10px;
+      padding: 11px; font-size: 12.5px; font-weight: 700; cursor: pointer;
+    }
+
+    .btn-pri {
+      background: var(--green); color: #06130d;
+      border: none; border-radius: 10px;
+      padding: 11px; font-size: 12.5px; font-weight: 700; cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <div class="top-header">
+    <div class="top-row">
+      <span class="brand-title">OddRadar UA • Кривая кэфа и аналоги</span>
+      <span class="pill pill-info" id="bkLabel">GGBET</span>
+    </div>
+    <div class="market-bar" id="marketBar">
+      <button class="mk-btn active" data-market="TM">ТМ</button>
+      <button class="mk-btn" data-market="TB">ТБ</button>
+      <button class="mk-btn" data-market="DRAW">Ничья (X)</button>
+      <button class="mk-btn" data-market="HANDICAP">Фора</button>
+      <button class="mk-btn" data-market="WIN">Победа</button>
+    </div>
+  </div>
+
+  <div class="wrap">
+    <div class="card">
+      <div class="card-head">
+        <span class="card-title">Матч (Топ-5), рынок и укр. БК</span>
+        <span class="pill pill-neu" id="curveShapeBadge">Форма: —</span>
+      </div>
+
+      <div class="grid-3">
+        <div>
+          <label class="lbl">Лига (Топ-5)</label>
+          <select id="leagueSel" class="inp">
+            <option value="АПЛ" selected>АПЛ</option>
+            <option value="Ла Лига">Ла Лига</option>
+            <option value="Серия А">Серия А</option>
+            <option value="Бундеслига">Бундеслига</option>
+            <option value="Лига 1">Лига 1</option>
+          </select>
+        </div>
+        <div>
+          <label class="lbl">Матч</label>
+          <input id="matchInp" class="inp" type="text" value="Тоттенхэм — Фулхэм" />
+        </div>
+        <div>
+          <label class="lbl">Укр. БК</label>
+          <select id="bkSel" class="inp">
+            <option value="GGBET" selected>GGBET</option>
+            <option value="VBET">VBET</option>
+            <option value="BETKING">BETKING</option>
+            <option value="BETON">BETON</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="grid-4">
+        <div>
+          <label class="lbl">GGBET</label>
+          <input id="oGGBET" class="inp" type="number" step="0.01" value="1.92" />
+        </div>
+        <div>
+          <label class="lbl">VBET</label>
+          <input id="oVBET" class="inp" type="number" step="0.01" value="1.90" />
+        </div>
+        <div>
+          <label class="lbl">BETKING</label>
+          <input id="oBETKING" class="inp" type="number" step="0.01" value="1.94" />
+        </div>
+        <div>
+          <label class="lbl">BETON</label>
+          <input id="oBETON" class="inp" type="number" step="0.01" value="1.89" />
+        </div>
+      </div>
+
+      <div class="card-head" style="margin-top:6px; margin-bottom:6px;">
+        <span class="card-title">График движения коэффициента</span>
+        <span style="font-size:11px; color:var(--muted);" id="curveInfo">—</span>
+      </div>
+
+      <div class="chart-box">
+        <canvas id="oddChart"></canvas>
+      </div>
+
+      <div class="point-row">
+        <div class="pt-mini"><div class="pt-lbl">T-4</div><input id="p0" class="pt-inp" type="number" step="0.01" value="2.04" /></div>
+        <div class="pt-mini"><div class="pt-lbl">T-3</div><input id="p1" class="pt-inp" type="number" step="0.01" value="2.00" /></div>
+        <div class="pt-mini"><div class="pt-lbl">T-2</div><input id="p2" class="pt-inp" type="number" step="0.01" value="1.96" /></div>
+        <div class="pt-mini"><div class="pt-lbl">T-1</div><input id="p3" class="pt-inp" type="number" step="0.01" value="1.94" /></div>
+        <div class="pt-mini"><div class="pt-lbl">Сейчас</div><input id="p4" class="pt-inp" type="number" step="0.01" value="1.92" /></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <span class="card-title">График команд, старт и травмы</span>
+        <span class="pill pill-info" id="factorsBadge">Факторы: —</span>
+      </div>
+
+      <div class="grid-3">
+        <div>
+          <label class="lbl">Дней отдыха К1</label>
+          <input id="rest1" class="inp" type="number" min="1" max="14" value="3" />
+        </div>
+        <div>
+          <label class="lbl">Старт К1 (% основы)</label>
+          <input id="lineup1" class="inp" type="number" min="40" max="100" value="85" />
+        </div>
+        <div>
+          <label class="lbl">Травм у К1 (чел.)</label>
+          <input id="inj1" class="inp" type="number" min="0" max="15" value="2" />
+        </div>
+      </div>
+
+      <div class="grid-3">
+        <div>
+          <label class="lbl">Дней отдыха К2</label>
+          <input id="rest2" class="inp" type="number" min="1" max="14" value="6" />
+        </div>
+        <div>
+          <label class="lbl">Старт К2 (% основы)</label>
+          <input id="lineup2" class="inp" type="number" min="40" max="100" value="90" />
+        </div>
+        <div>
+          <label class="lbl">Травм у К2 (чел.)</label>
+          <input id="inj2" class="inp" type="number" min="0" max="15" value="1" />
+        </div>
+      </div>
+
+      <div>
+        <label class="lbl">Матчей за 14 дней (К1 / К2)</label>
+        <div class="grid-2" style="margin-bottom:0;">
+          <input id="load14_1" class="inp" type="number" min="1" max="6" value="4" />
+          <input id="load14_2" class="inp" type="number" min="1" max="6" value="2" />
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <span class="card-title">Сходство кэфа ≥ 80% (разные лиги)</span>
+        <span class="pill pill-up" id="analogBadge">Аналогов: —</span>
+      </div>
+
+      <div id="analogList"></div>
+
+      <div class="peer-add">
+        <input id="addPeerMatch" class="inp" type="text" placeholder="Матч-аналог" />
+        <input id="addPeerLeague" class="inp" type="text" placeholder="Лига" />
+        <input id="addPeerOdd" class="inp" type="number" step="0.01" placeholder="Кэф" />
+        <select id="addPeerHit" class="inp">
+          <option value="1">Зашёл</option>
+          <option value="0">Мимо</option>
+        </select>
+        <button class="mini-btn" id="addPeerBtn">+</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <span class="card-title">Итоговый прогноз и разбор</span>
+        <button class="mini-btn" id="resetBtn">Сброс</button>
+      </div>
+      <div class="verdict-box" id="verdictBox">Расчёт...</div>
+    </div>
+  </div>
+
+  <div class="bottom-bar">
+    <button class="btn-sec" id="sendBotBtn">В Telegram-бот</button>
+    <button class="btn-pri" id="copyBtn">Копировать вывод</button>
+  </div>
+
+  <script>
+    const tg = window.Telegram && window.Telegram.WebApp;
+    if (tg) { tg.ready(); tg.expand(); }
+
+    const $ = (id) => document.getElementById(id);
+    const STORAGE_KEY = "oddradar_ua_peers_v1";
+
+    const MARKET_PRESETS = {
+      TM: { label: "ТМ", pts: [2.04, 2.00, 1.96, 1.94, 1.92], books: [1.92, 1.90, 1.94, 1.89] },
+      TB: { label: "ТБ", pts: [1.98, 1.95, 1.92, 1.89, 1.87], books: [1.87, 1.85, 1.88, 1.86] },
+      DRAW: { label: "Ничья (X)", pts: [3.72, 3.64, 3.58, 3.54, 3.50], books: [3.50, 3.45, 3.52, 3.48] },
+      HANDICAP: { label: "Фора", pts: [1.96, 1.93, 1.90, 1.88, 1.86], books: [1.86, 1.84, 1.87, 1.85] },
+      WIN: { label: "Победа", pts: [1.78, 1.74, 1.71, 1.68, 1.66], books: [1.66, 1.64, 1.67, 1.65] }
+    };
+
+    const INITIAL_PEERS = [
+      { match: "Борнмут — Брайтон", league: "АПЛ", market: "TM", odd: 1.90, hit: true },
+      { match: "Болонья — Эмполи", league: "Серия А", market: "TM", odd: 1.82, hit: true },
+      { match: "Реймс — Страсбург", league: "Лига 1", market: "TM", odd: 1.95, hit: false },
+      { match: "Хетафе — Мальорка", league: "Ла Лига", market: "TM", odd: 1.78, hit: true },
+      { match: "Айнтрахт — Штутгарт", league: "Бундеслига", market: "TB", odd: 1.85, hit: true },
+      { match: "Астон Вилла — Эвертон", league: "АПЛ", market: "DRAW", odd: 3.50, hit: true },
+      { match: "Торино — Удинезе", league: "Серия А", market: "DRAW", odd: 3.30, hit: true },
+      { match: "Лилль — Ницца", league: "Лига 1", market: "HANDICAP", odd: 1.88, hit: true },
+      { match: "Сосьедад — Бетис", league: "Ла Лига", market: "WIN", odd: 1.70, hit: true }
+    ];
+
+    let currentMarket = "TM";
+    let peers = [];
+
+    function loadPeers() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        const parsed = raw ? JSON.parse(raw) : null;
+        peers = Array.isArray(parsed) && parsed.length ? parsed : INITIAL_PEERS.slice();
+      } catch (_) {
+        peers = INITIAL_PEERS.slice();
+      }
+    }
+
+    function savePeers() {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(peers)); } catch (_) {}
+    }
+
+    function numVal(id, fb = 0) {
+      const v = parseFloat($(id).value);
+      return isNaN(v) ? fb : v;
+    }
+
+    function getSeries() {
+      return ["p0", "p1", "p2", "p3", "p4"].map(id => {
+        const v = parseFloat($(id).value);
+        return (!isNaN(v) && v > 1.0) ? v : 1.90;
+      });
+    }
+
+    function calcSim(a, b) {
+      if (!a || !b) return 0;
+      return Math.max(0, Math.min(100, (1 - Math.abs(a - b) / a) * 100));
+    }
+
+    function classifyCurveShape(pts) {
+      const totalDelta = pts[4] - pts[0];
+      const lateDelta = pts[4] - pts[2];
+      const earlyDelta = pts[2] - pts[0];
+      const minV = Math.min(...pts);
+      const maxV = Math.max(...pts);
+
+      if (pts[4] > minV + 0.04 && totalDelta < 0) {
+        return { label: "Отскок после падения", boost: 0.5 };
+      }
+      if (totalDelta < -0.05 && Math.abs(lateDelta) > Math.abs(earlyDelta) * 1.15) {
+        return { label: "Резкий провал к старту", boost: 2.5 };
+      }
+      if (totalDelta < -0.04) {
+        return { label: "Плавное снижение кэфа", boost: 1.5 };
+      }
+      if (totalDelta > 0.05 && pts[4] < maxV - 0.03) {
+        return { label: "Откат после роста", boost: 0.5 };
+      }
+      if (totalDelta > 0.04) {
+        return { label: "Рост коэффициента", boost: -1.5 };
+      }
+      return { label: "Ровная линия", boost: 0 };
+    }
+
+    function drawCurve(pts) {
+      const canvas = $("oddChart");
+      const rect = canvas.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+      const w = Math.max(250, Math.floor(rect.width * dpr));
+      const h = Math.max(120, Math.floor(rect.height * dpr));
+      if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+
+      const ctx = canvas.getContext("2d");
+      ctx.clearRect(0, 0, w, h);
+
+      const minV = Math.min(...pts), maxV = Math.max(...pts);
+      const span = (maxV - minV) || 0.08;
+      const padL = 12 * dpr, padR = 46 * dpr, padT = 16 * dpr, padB = 22 * dpr;
+      const plotW = w - padL - padR, plotH = h - padT - padB;
+
+      ctx.strokeStyle = "rgba(255,255,255,0.06)";
+      ctx.lineWidth = 1;
+      ctx.font = `${Math.round(10 * dpr)}px -apple-system, sans-serif`;
+      ctx.fillStyle = "#828da2";
+      for (let i = 0; i <= 2; i++) {
+        const y = padT + (i / 2) * plotH;
+        const val = maxV - (i / 2) * span;
+        ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(padL + plotW, y); ctx.stroke();
+        ctx.fillText(val.toFixed(2), padL + plotW + 6 * dpr, y + 3.5 * dpr);
+      }
+
+      const stepX = plotW / Math.max(1, pts.length - 1);
+      const coords = pts.map((val, idx) => ({
+        x: padL + idx * stepX,
+        y: padT + (1 - (val - minV) / span) * plotH,
+        val
+      }));
+
+      const dropping = pts[pts.length - 1] <= pts[0];
+      const strokeCol = dropping ? "#16c784" : "#f5a623";
+
+      ctx.beginPath();
+      ctx.moveTo(coords[0].x, coords[0].y);
+      for (let i = 1; i < coords.length; i++) ctx.lineTo(coords[i].x, coords[i].y);
+      ctx.strokeStyle = strokeCol;
+      ctx.lineWidth = 2.2 * dpr;
+      ctx.stroke();
+
+      const lbls = ["T-4", "T-3", "T-2", "T-1", "Сейчас"];
+      coords.forEach((pt, idx) => {
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, 4 * dpr, 0, Math.PI * 2);
+        ctx.fillStyle = idx === coords.length - 1 ? "#ffffff" : strokeCol;
+        ctx.fill();
+        ctx.fillStyle = "#828da2";
+        ctx.textAlign = "center";
+        ctx.fillText(lbls[idx], pt.x, h - 6 * dpr);
+      });
+    }
+
+    function calcFactorsDelta(market) {
+      const r1 = numVal("rest1", 4), r2 = numVal("rest2", 4);
+      const l1 = numVal("lineup1", 85), l2 = numVal("lineup2", 85);
+      const i1 = numVal("inj1", 1), i2 = numVal("inj2", 1);
+      const m1 = numVal("load14_1", 3), m2 = numVal("load14_2", 3);
+
+      const fatigueScore = ((r1 - r2) * 1.1) - ((m1 - m2) * 1.4);
+      const squadScore = ((l1 - l2) * 0.14) - ((i1 - i2) * 1.6);
+      const totalInj = i1 + i2;
+      const minRest = Math.min(r1, r2);
+      const maxLoad = Math.max(m1, m2);
+
+      let marketDelta = 0;
+      if (market === "WIN" || market === "HANDICAP") {
+        marketDelta = (fatigueScore + squadScore) * 0.65;
+      } else if (market === "TM") {
+        if (minRest <= 3 || maxLoad >= 4) marketDelta += 3.0;
+        if (totalInj >= 4) marketDelta += 2.0;
+        if (l1 < 75 || l2 < 75) marketDelta += 1.5;
+      } else if (market === "TB") {
+        if (minRest <= 3 || maxLoad >= 4) marketDelta -= 2.5;
+        if (totalInj >= 4) marketDelta -= 2.0;
+        if (r1 >= 5 && r2 >= 5 && totalInj <= 2) marketDelta += 2.0;
+      } else if (market === "DRAW") {
+        if (Math.abs(fatigueScore + squadScore) < 2.0) marketDelta += 2.0;
+        if (minRest <= 3) marketDelta += 1.2;
+      }
+
+      const summary =
+        `Отдых: К1 ${r1}д / К2 ${r2}д (14д: ${m1}/${m2} игр) | ` +
+        `Старт: К1 ${l1}% / К2 ${l2}% | Травмы: К1 ${i1} / К2 ${i2}`;
+
+      return { marketDelta, summary };
+    }
+
+    function updateAll() {
+      const bk = $("bkSel").value;
+      $("bkLabel").textContent = bk;
+      const mInfo = MARKET_PRESETS[currentMarket] || MARKET_PRESETS.TM;
+
+      const pts = getSeries();
+      const targetOdd = pts[pts.length - 1];
+      const startOdd = pts[0];
+      const diff = targetOdd - startOdd;
+      $("curveInfo").textContent = `${startOdd.toFixed(2)} → ${targetOdd.toFixed(2)} (${diff >= 0 ? "+" : ""}${diff.toFixed(2)})`;
+      drawCurve(pts);
+
+      const shape = classifyCurveShape(pts);
+      $("curveShapeBadge").textContent = `Форма: ${shape.label}`;
+
+      const matched = peers
+        .filter(p => p.market === currentMarket)
+        .map(p => ({ ...p, sim: calcSim(targetOdd, Number(p.odd)) }))
+        .filter(p => p.sim >= 80)
+        .sort((a, b) => b.sim - a.sim);
+
+      if (!matched.length) {
+        $("analogList").innerHTML = `<div style="font-size:11.5px; color:var(--muted);">Нет аналогов по рынку ${mInfo.label} со сходством ≥ 80%.</div>`;
+        $("analogBadge").textContent = "Аналогов: 0";
+      } else {
+        $("analogList").innerHTML = matched.map(m => `
+          <div class="peer-card">
+            <div class="peer-top">
+              <strong>${m.match} <span style="color:var(--muted); font-weight:500;">(${m.league})</span></strong>
+              <span class="pill pill-info">Сходство ${m.sim.toFixed(1)}%</span>
+            </div>
+            <div style="display:flex; justify-content:space-between; color:var(--muted); margin-top:3px;">
+              <span>Рынок ${MARKET_PRESETS[m.market]?.label || m.market} • кэф ${Number(m.odd).toFixed(2)}</span>
+              <span class="${m.hit ? "pill pill-up" : "pill pill-dn"}">${m.hit ? "Зашёл" : "Мимо"}</span>
+            </div>
+          </div>
+        `).join("");
+      }
+
+      const marketProb = (1 / targetOdd) * 100;
+      let wSum = 0, wTot = 0, hits = 0;
+      matched.forEach(m => {
+        const w = m.sim / 100;
+        wTot += w;
+        if (m.hit) { wSum += w; hits += 1; }
+      });
+      const analogProb = wTot > 0 ? (wSum / wTot) * 100 : marketProb;
+      const hitPct = matched.length ? Math.round((hits / matched.length) * 100) : Math.round(marketProb);
+      $("analogBadge").textContent = matched.length ? `Аналогов: ${matched.length} (${hitPct}%)` : "Аналогов: 0";
+
+      const fac = calcFactorsDelta(currentMarket);
+      const totalAdj = fac.marketDelta + shape.boost;
+      $("factorsBadge").textContent = `Коррекция: ${totalAdj >= 0 ? "+" : ""}${totalAdj.toFixed(1)}%`;
+
+      const baseCombined = matched.length ? (analogProb * 0.5 + marketProb * 0.5) : marketProb;
+      const finalProb = Math.max(5, Math.min(95, baseCombined + totalAdj));
+
+      const league = $("leagueSel").value;
+      const match = $("matchInp").value.trim() || "Матч Топ-5";
+      const verdictLabel = finalProb >= 56
+        ? `Сильный сценарий по рынку «${mInfo.label}»`
+        : finalProb >= 46
+          ? `Рабочий сценарий по рынку «${mInfo.label}»`
+          : `Повышенный риск для рынка «${mInfo.label}»`;
+
+      $("verdictBox").textContent =
+        `${league} | ${match} | БК: ${bk} | Рынок: ${mInfo.label} (кэф ${targetOdd.toFixed(2)})\n` +
+        `Движение: ${startOdd.toFixed(2)} → ${targetOdd.toFixed(2)} (${shape.label})\n` +
+        `Аналоги ≥ 80% (кросс-лигово): ${matched.length} матчей, взвешенный заход ${analogProb.toFixed(1)}%\n` +
+        `${fac.summary}\n` +
+        `Итоговая оценка (${mInfo.label}): ${finalProb.toFixed(1)}% — ${verdictLabel}`;
+    }
+
+    document.querySelectorAll(".mk-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".mk-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        currentMarket = btn.dataset.market;
+        const pr = MARKET_PRESETS[currentMarket];
+        if (pr) {
+          ["p0", "p1", "p2", "p3", "p4"].forEach((id, i) => { $(id).value = pr.pts[i]; });
+          $("oGGBET").value = pr.books[0]; $("oVBET").value = pr.books[1];
+          $("oBETKING").value = pr.books[2]; $("oBETON").value = pr.books[3];
+        }
+        updateAll();
+      });
+    });
+
+    $("addPeerBtn").addEventListener("click", () => {
+      const m = $("addPeerMatch").value.trim() || `Аналог #${peers.length + 1}`;
+      const lg = $("addPeerLeague").value.trim() || $("leagueSel").value;
+      const odd = parseFloat($("addPeerOdd").value) || getSeries()[4];
+      const hit = $("addPeerHit").value === "1";
+      peers.unshift({ match: m, league: lg, market: currentMarket, odd, hit });
+      savePeers();
+      $("addPeerMatch").value = ""; $("addPeerLeague").value = ""; $("addPeerOdd").value = "";
+      updateAll();
+    });
+
+    $("resetBtn").addEventListener("click", () => {
+      peers = INITIAL_PEERS.slice();
+      savePeers();
+      updateAll();
+    });
+
+    document.querySelectorAll("input, select").forEach(el => {
+      el.addEventListener("input", updateAll);
+      el.addEventListener("change", updateAll);
+    });
+
+    $("copyBtn").addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText($("verdictBox").textContent);
+        $("copyBtn").textContent = "Скопировано ✓";
+        setTimeout(() => { $("copyBtn").textContent = "Копировать вывод"; }, 1500);
+      } catch (_) {}
+    });
+
+    $("sendBotBtn").addEventListener("click", () => {
+      const payload = JSON.stringify({ type: "ua_top5_curve_forecast", text: $("verdictBox").textContent });
+      if (tg && typeof tg.sendData === "function") tg.sendData(payload);
+      else {
+        navigator.clipboard?.writeText(payload).catch(() => {});
+        $("sendBotBtn").textContent = "Готово ✓";
+        setTimeout(() => { $("sendBotBtn").textContent = "В Telegram-бот"; }, 1500);
+      }
+    });
+
+    window.addEventListener("resize", () => drawCurve(getSeries()));
+    loadPeers();
+    updateAll();
+  </script>
+</body>
+</html>
