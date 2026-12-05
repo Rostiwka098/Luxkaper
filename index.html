@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>OddRadar UA Pro • Календарь матчей Топ-5</title>
+  <title>OddRadar UA Quant • Сходство ≥85% по кэфу и % сдвига</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <style>
     :root {
@@ -109,6 +109,13 @@
     .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-bottom: 8px; }
     .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 8px; }
 
+    .api-row {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 6px;
+      margin-bottom: 8px;
+    }
+
     .lbl { display: block; font-size: 10px; color: var(--muted); margin-bottom: 3px; }
 
     .inp {
@@ -127,6 +134,8 @@
       flex-direction: column;
       gap: 6px;
       margin-top: 8px;
+      max-height: 210px;
+      overflow-y: auto;
     }
 
     .fx-item {
@@ -135,7 +144,6 @@
       border-radius: 9px;
       padding: 8px 10px;
       cursor: pointer;
-      transition: border-color 0.15s ease;
     }
 
     .fx-item.selected {
@@ -160,29 +168,29 @@
       margin-top: 3px;
     }
 
-    .oc-strip {
+    .kpi-grid {
       display: grid;
-      grid-template-columns: 1fr 1fr 1fr;
-      gap: 7px;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
       margin-bottom: 8px;
     }
 
-    .oc-box {
+    .kpi-box {
       background: var(--surface-2);
       border: 1px solid var(--border);
       border-radius: 9px;
-      padding: 8px;
+      padding: 7px;
       text-align: center;
     }
 
-    .oc-lbl { font-size: 10px; color: var(--muted); }
-    .oc-val { font-size: 15px; font-weight: 800; margin-top: 2px; }
-    .oc-sub { font-size: 10px; color: var(--muted); margin-top: 1px; }
+    .kpi-lbl { font-size: 9.5px; color: var(--muted); }
+    .kpi-val { font-size: 13.5px; font-weight: 800; margin-top: 2px; }
+    .kpi-sub { font-size: 9.5px; color: var(--muted); margin-top: 1px; }
 
     .chart-box {
       position: relative;
       width: 100%;
-      height: 170px;
+      height: 165px;
       background: var(--bg);
       border: 1px solid var(--border);
       border-radius: 10px;
@@ -250,7 +258,7 @@
 
     .peer-add {
       display: grid;
-      grid-template-columns: 1.25fr 0.65fr 0.65fr 0.65fr 0.65fr auto;
+      grid-template-columns: 1.2fr 0.75fr 0.65fr 0.65fr 0.65fr auto;
       gap: 4px;
       margin-top: 8px;
     }
@@ -261,7 +269,7 @@
       color: var(--text);
       font-size: 11px;
       font-weight: 600;
-      padding: 5px 8px;
+      padding: 6px 9px;
       border-radius: 7px;
       cursor: pointer;
     }
@@ -274,6 +282,13 @@
       font-size: 12px;
       white-space: pre-line;
       color: #e6eef8;
+    }
+
+    .action-row {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-top: 8px;
     }
 
     .bottom-bar {
@@ -305,35 +320,47 @@
 <body>
   <div class="top-header">
     <div class="top-row">
-      <span class="brand-title">OddRadar UA Pro • Календарь Топ-5</span>
+      <span class="brand-title">OddRadar UA Quant • Сходство ≥85%</span>
       <span class="pill pill-info" id="bkLabel">GGBET</span>
     </div>
     <div class="market-bar" id="marketBar">
-      <button class="mk-btn active" data-market="TM">ТМ</button>
-      <button class="mk-btn" data-market="TB">ТБ</button>
-      <button class="mk-btn" data-market="DRAW">Ничья (X)</button>
-      <button class="mk-btn" data-market="HANDICAP">Фора</button>
-      <button class="mk-btn" data-market="WIN">Победа</button>
+      <button class="mk-btn active" data-outcome="ТБ 2.5">ТБ 2.5</button>
+      <button class="mk-btn" data-outcome="ТМ 2.5">ТМ 2.5</button>
+      <button class="mk-btn" data-outcome="Ничья (X)">Ничья (X)</button>
+      <button class="mk-btn" data-outcome="Фора -1.0">Фора -1.0</button>
+      <button class="mk-btn" data-outcome="Победа К1">Победа К1</button>
     </div>
   </div>
 
   <div class="wrap">
     <div class="card">
       <div class="card-head">
-        <span class="card-title">Календарь матчей, лига и выбор игры</span>
+        <span class="card-title">Календарь матчей Топ-5 и источник API</span>
         <span class="pill pill-info" id="fxCountBadge">Матчей: —</span>
       </div>
 
-      <div class="grid-3">
+      <div class="api-row">
+        <input id="apiUrlInp" class="inp" type="text" placeholder="URL API / бэкенда бота, напр. /api/fixtures" />
+        <button class="mini-btn" id="fetchApiBtn">Загрузить</button>
+      </div>
+
+      <div class="grid-4">
         <div>
-          <label class="lbl">Дата календаря</label>
+          <label class="lbl">Режим дат</label>
+          <select id="dateMode" class="inp">
+            <option value="ALL_DATES" selected>Все даты</option>
+            <option value="BY_DATE">По дате</option>
+          </select>
+        </div>
+        <div>
+          <label class="lbl">Дата</label>
           <input id="calDate" class="inp" type="date" value="2026-12-05" />
         </div>
         <div>
           <label class="lbl">Лига (Топ-5)</label>
           <select id="leagueSel" class="inp">
-            <option value="ALL">Все Топ-5 лиг</option>
-            <option value="АПЛ" selected>АПЛ</option>
+            <option value="ALL" selected>Все Топ-5</option>
+            <option value="АПЛ">АПЛ</option>
             <option value="Ла Лига">Ла Лига</option>
             <option value="Серия А">Серия А</option>
             <option value="Бундеслига">Бундеслига</option>
@@ -341,7 +368,7 @@
           </select>
         </div>
         <div>
-          <label class="lbl">Перечень матчей</label>
+          <label class="lbl">Матч из списка</label>
           <select id="fixtureSelect" class="inp"></select>
         </div>
       </div>
@@ -351,14 +378,18 @@
 
     <div class="card">
       <div class="card-head">
-        <span class="card-title">Выбранный матч и укр. БК</span>
-        <span class="pill pill-neu" id="curveShapeBadge">Форма: —</span>
+        <span class="card-title">Выбранный исход и движение кэфа</span>
+        <span class="pill pill-neu" id="curveShapeBadge">Движение: —</span>
       </div>
 
-      <div class="grid-2">
+      <div class="grid-4">
         <div>
           <label class="lbl">Матч</label>
-          <input id="matchInp" class="inp" type="text" value="Тоттенхэм — Фулхэм" />
+          <input id="matchInp" class="inp" type="text" value="Ноттингем Форест — Брайтон" />
+        </div>
+        <div>
+          <label class="lbl">Исход (цель)</label>
+          <input id="outcomeInp" class="inp" type="text" value="ТБ 2.5" />
         </div>
         <div>
           <label class="lbl">Укр. БК</label>
@@ -369,42 +400,51 @@
             <option value="BETON">BETON</option>
           </select>
         </div>
+        <div>
+          <label class="lbl">Маржа БК (%)</label>
+          <input id="marginPctInp" class="inp" type="number" step="0.5" min="0" max="15" value="5.0" />
+        </div>
       </div>
 
       <div class="grid-4">
         <div>
           <label class="lbl">GGBET</label>
-          <input id="oGGBET" class="inp" type="number" step="0.01" value="1.92" />
+          <input id="oGGBET" class="inp" type="number" step="0.01" value="1.88" />
         </div>
         <div>
           <label class="lbl">VBET</label>
-          <input id="oVBET" class="inp" type="number" step="0.01" value="1.90" />
+          <input id="oVBET" class="inp" type="number" step="0.01" value="1.86" />
         </div>
         <div>
           <label class="lbl">BETKING</label>
-          <input id="oBETKING" class="inp" type="number" step="0.01" value="1.94" />
+          <input id="oBETKING" class="inp" type="number" step="0.01" value="1.90" />
         </div>
         <div>
           <label class="lbl">BETON</label>
-          <input id="oBETON" class="inp" type="number" step="0.01" value="1.89" />
+          <input id="oBETON" class="inp" type="number" step="0.01" value="1.85" />
         </div>
       </div>
 
-      <div class="oc-strip">
-        <div class="oc-box">
-          <div class="oc-lbl">Кэф открытия</div>
-          <div class="oc-val" id="openOddVal">2.04</div>
-          <div class="oc-sub">Старт линии</div>
+      <div class="kpi-grid">
+        <div class="kpi-box">
+          <div class="kpi-lbl">Открытие</div>
+          <div class="kpi-val" id="openOddVal">1.98</div>
+          <div class="kpi-sub">Кэф старта</div>
         </div>
-        <div class="oc-box">
-          <div class="oc-lbl">Кэф закрытия</div>
-          <div class="oc-val" id="closeOddVal">1.92</div>
-          <div class="oc-sub" id="fairOddSub">Без ~5% маржи: —</div>
+        <div class="kpi-box">
+          <div class="kpi-lbl">Закрытие</div>
+          <div class="kpi-val" id="closeOddVal">1.88</div>
+          <div class="kpi-sub" id="avgBkSub">Средн. БК: —</div>
         </div>
-        <div class="oc-box">
-          <div class="oc-lbl">Откр. → Закр.</div>
-          <div class="oc-val" id="ocDeltaVal">-0.12</div>
-          <div class="oc-sub" id="ocDeltaPct">-5.9%</div>
+        <div class="kpi-box">
+          <div class="kpi-lbl">Сдвиг O→C</div>
+          <div class="kpi-val" id="ocDeltaVal">-0.10</div>
+          <div class="kpi-sub" id="ocDeltaPct">-5.1%</div>
+        </div>
+        <div class="kpi-box">
+          <div class="kpi-lbl">Перевес EV</div>
+          <div class="kpi-val" id="evVal">+0.0%</div>
+          <div class="kpi-sub" id="kellySub">Келли 0.25x: —</div>
         </div>
       </div>
 
@@ -413,32 +453,32 @@
       </div>
 
       <div class="point-row">
-        <div class="pt-mini"><div class="pt-lbl">Откр. (T-4)</div><input id="p0" class="pt-inp" type="number" step="0.01" value="2.04" /></div>
-        <div class="pt-mini"><div class="pt-lbl">T-3</div><input id="p1" class="pt-inp" type="number" step="0.01" value="2.00" /></div>
-        <div class="pt-mini"><div class="pt-lbl">T-2</div><input id="p2" class="pt-inp" type="number" step="0.01" value="1.96" /></div>
-        <div class="pt-mini"><div class="pt-lbl">T-1</div><input id="p3" class="pt-inp" type="number" step="0.01" value="1.94" /></div>
-        <div class="pt-mini"><div class="pt-lbl">Закр. (Сейчас)</div><input id="p4" class="pt-inp" type="number" step="0.01" value="1.92" /></div>
+        <div class="pt-mini"><div class="pt-lbl">Откр. (T-4)</div><input id="p0" class="pt-inp" type="number" step="0.01" value="1.98" /></div>
+        <div class="pt-mini"><div class="pt-lbl">T-3</div><input id="p1" class="pt-inp" type="number" step="0.01" value="1.95" /></div>
+        <div class="pt-mini"><div class="pt-lbl">T-2</div><input id="p2" class="pt-inp" type="number" step="0.01" value="1.92" /></div>
+        <div class="pt-mini"><div class="pt-lbl">T-1</div><input id="p3" class="pt-inp" type="number" step="0.01" value="1.90" /></div>
+        <div class="pt-mini"><div class="pt-lbl">Закр. (Сейчас)</div><input id="p4" class="pt-inp" type="number" step="0.01" value="1.88" /></div>
       </div>
     </div>
 
     <div class="card">
       <div class="card-head">
-        <span class="card-title">График команд, старт и травмы</span>
+        <span class="card-title">Факторы матча (дополнение к линии и аналогам)</span>
         <span class="pill pill-info" id="factorsBadge">Факторы: —</span>
       </div>
 
       <div class="grid-3">
         <div>
           <label class="lbl">Дней отдыха К1</label>
-          <input id="rest1" class="inp" type="number" min="1" max="14" value="3" />
+          <input id="rest1" class="inp" type="number" min="1" max="14" value="6" />
         </div>
         <div>
           <label class="lbl">Старт К1 (% основы)</label>
-          <input id="lineup1" class="inp" type="number" min="40" max="100" value="85" />
+          <input id="lineup1" class="inp" type="number" min="40" max="100" value="90" />
         </div>
         <div>
           <label class="lbl">Травм у К1 (чел.)</label>
-          <input id="inj1" class="inp" type="number" min="0" max="15" value="2" />
+          <input id="inj1" class="inp" type="number" min="0" max="15" value="1" />
         </div>
       </div>
 
@@ -449,18 +489,18 @@
         </div>
         <div>
           <label class="lbl">Старт К2 (% основы)</label>
-          <input id="lineup2" class="inp" type="number" min="40" max="100" value="90" />
+          <input id="lineup2" class="inp" type="number" min="40" max="100" value="88" />
         </div>
         <div>
           <label class="lbl">Травм у К2 (чел.)</label>
-          <input id="inj2" class="inp" type="number" min="0" max="15" value="1" />
+          <input id="inj2" class="inp" type="number" min="0" max="15" value="2" />
         </div>
       </div>
 
       <div>
         <label class="lbl">Матчей за 14 дней (К1 / К2)</label>
         <div class="grid-2" style="margin-bottom:0;">
-          <input id="load14_1" class="inp" type="number" min="1" max="6" value="4" />
+          <input id="load14_1" class="inp" type="number" min="1" max="6" value="2" />
           <input id="load14_2" class="inp" type="number" min="1" max="6" value="2" />
         </div>
       </div>
@@ -468,15 +508,15 @@
 
     <div class="card">
       <div class="card-head">
-        <span class="card-title">Аналоги ≥ 80% (кэф + движение откр.→закр.)</span>
-        <span class="pill pill-up" id="analogBadge">Аналогов: —</span>
+        <span class="card-title">Аналоги: исход + сходство ≥ 85% (кэф и % сдвига)</span>
+        <span class="pill pill-up" id="analogBadge">Аналогов ≥85%: —</span>
       </div>
 
       <div id="analogList"></div>
 
       <div class="peer-add">
         <input id="addPeerMatch" class="inp" type="text" placeholder="Матч" />
-        <input id="addPeerLeague" class="inp" type="text" placeholder="Лига" />
+        <input id="addPeerOutcome" class="inp" type="text" placeholder="Исход (ТБ 2.5)" />
         <input id="addPeerOpen" class="inp" type="number" step="0.01" placeholder="Откр." />
         <input id="addPeerClose" class="inp" type="number" step="0.01" placeholder="Закр." />
         <select id="addPeerHit" class="inp">
@@ -489,10 +529,14 @@
 
     <div class="card">
       <div class="card-head">
-        <span class="card-title">Точный разбор и оценка исхода</span>
+        <span class="card-title">Расчёт по исходу и движению коэффициента</span>
         <button class="mini-btn" id="resetBtn">Сброс</button>
       </div>
       <div class="verdict-box" id="verdictBox">Расчёт...</div>
+      <div class="action-row">
+        <button class="mini-btn" id="logWinBtn">+ В аналоги: Зашёл</button>
+        <button class="mini-btn" id="logLoseBtn">+ В аналоги: Мимо</button>
+      </div>
     </div>
   </div>
 
@@ -506,74 +550,203 @@
     if (tg) { tg.ready(); tg.expand(); }
 
     const $ = (id) => document.getElementById(id);
-    const STORAGE_KEY = "oddradar_ua_pro_peers_v1";
+    const PEERS_KEY = "oddradar_ua_outcome85_peers_v2";
+    const STATE_KEY = "oddradar_ua_outcome85_state_v2";
+    const FIXTURES_KEY = "oddradar_ua_outcome85_fixtures_v2";
+    const MIN_SIMILARITY = 85.0;
 
-    const CALENDAR_FIXTURES = [
+    const DEFAULT_FIXTURES = [
       {
-        id: "epl_tot_ful", date: "2026-12-05", time: "17:00", league: "АПЛ",
-        match: "Тоттенхэм — Фулхэм", market: "DRAW",
-        pts: [3.72, 3.64, 3.58, 3.54, 3.50], books: [3.50, 3.45, 3.52, 3.48],
-        rest: [3, 6], lineup: [85, 90], inj: [2, 1], load14: [4, 2]
+        id: "epl_nfo_bha", date: "2026-12-05", time: "19:30", league: "АПЛ", status: "19:30 EET",
+        match: "Ноттингем Форест — Брайтон", outcome: "ТБ 2.5",
+        pts: [1.98, 1.95, 1.92, 1.90, 1.88], books: [1.88, 1.86, 1.90, 1.85],
+        rest: [6, 6], lineup: [90, 88], inj: [1, 2], load14: [2, 2]
       },
       {
-        id: "epl_bou_bha", date: "2026-12-05", time: "19:30", league: "АПЛ",
-        match: "Борнмут — Брайтон", market: "TB",
-        pts: [2.02, 1.97, 1.93, 1.89, 1.86], books: [1.86, 1.84, 1.87, 1.85],
-        rest: [6, 5], lineup: [92, 88], inj: [1, 2], load14: [2, 2]
+        id: "epl_bre_mci", date: "2026-12-05", time: "22:00", league: "АПЛ", status: "22:00 EET",
+        match: "Брентфорд — Манчестер Сити", outcome: "Победа К1",
+        pts: [1.74, 1.71, 1.68, 1.66, 1.64], books: [1.64, 1.62, 1.65, 1.63],
+        rest: [6, 5], lineup: [87, 92], inj: [2, 1], load14: [2, 3]
       },
       {
-        id: "lal_rso_get", date: "2026-12-05", time: "19:30", league: "Ла Лига",
-        match: "Реал Сосьедад — Хетафе", market: "TM",
-        pts: [1.88, 1.84, 1.80, 1.77, 1.75], books: [1.75, 1.73, 1.76, 1.72],
-        rest: [4, 6], lineup: [86, 84], inj: [2, 1], load14: [3, 2]
+        id: "lal_vil_rso", date: "2026-12-05", time: "19:30", league: "Ла Лига", status: "19:30 EET",
+        match: "Вильярреал — Реал Сосьедад", outcome: "ТБ 2.5",
+        pts: [1.96, 1.93, 1.90, 1.87, 1.85], books: [1.85, 1.83, 1.86, 1.84],
+        rest: [6, 6], lineup: [89, 86], inj: [1, 2], load14: [2, 2]
       },
       {
-        id: "ser_bol_ata", date: "2026-12-05", time: "21:45", league: "Серия А",
-        match: "Болонья — Аталанта", market: "DRAW",
-        pts: [3.55, 3.49, 3.45, 3.42, 3.40], books: [3.40, 3.36, 3.42, 3.38],
-        rest: [5, 3], lineup: [88, 82], inj: [1, 3], load14: [2, 4]
+        id: "lal_bar_cel", date: "2026-12-05", time: "22:00", league: "Ла Лига", status: "22:00 EET",
+        match: "Барселона — Сельта", outcome: "Фора -1.0",
+        pts: [1.86, 1.83, 1.80, 1.78, 1.76], books: [1.76, 1.74, 1.77, 1.75],
+        rest: [5, 6], lineup: [91, 84], inj: [1, 2], load14: [3, 2]
       },
       {
-        id: "bun_scf_m05", date: "2026-12-06", time: "16:30", league: "Бундеслига",
-        match: "Фрайбург — Майнц", market: "WIN",
-        pts: [2.12, 2.06, 2.02, 1.98, 1.95], books: [1.95, 1.92, 1.97, 1.94],
-        rest: [7, 6], lineup: [90, 86], inj: [1, 2], load14: [2, 2]
+        id: "ser_fro_int", date: "2026-12-05", time: "19:00", league: "Серия А", status: "19:00 EET",
+        match: "Фрозиноне — Интер", outcome: "Победа К1",
+        pts: [1.58, 1.55, 1.53, 1.51, 1.49], books: [1.49, 1.48, 1.50, 1.47],
+        rest: [6, 5], lineup: [83, 92], inj: [3, 1], load14: [2, 3]
       },
       {
-        id: "l1_ol_nic", date: "2026-12-06", time: "21:45", league: "Лига 1",
-        match: "Лион — Ницца", market: "HANDICAP",
-        pts: [2.05, 2.00, 1.96, 1.92, 1.89], books: [1.89, 1.87, 1.90, 1.88],
-        rest: [6, 4], lineup: [87, 85], inj: [2, 2], load14: [2, 3]
+        id: "ser_nap_lec", date: "2026-12-05", time: "21:45", league: "Серия А", status: "21:45 EET",
+        match: "Наполи — Лечче", outcome: "ТМ 2.5",
+        pts: [1.94, 1.90, 1.87, 1.84, 1.82], books: [1.82, 1.80, 1.83, 1.81],
+        rest: [6, 6], lineup: [90, 85], inj: [1, 2], load14: [2, 2]
+      },
+      {
+        id: "bun_sge_svw", date: "2026-12-05", time: "19:30", league: "Бундеслига", status: "19:30 EET",
+        match: "Айнтрахт — Вердер", outcome: "ТБ 2.5",
+        pts: [1.84, 1.81, 1.78, 1.76, 1.74], books: [1.74, 1.72, 1.75, 1.73],
+        rest: [6, 6], lineup: [89, 86], inj: [2, 2], load14: [2, 2]
+      },
+      {
+        id: "l1_rcl_hac", date: "2026-12-05", time: "21:45", league: "Лига 1", status: "21:45 EET",
+        match: "Ланс — Гавр", outcome: "ТМ 2.5",
+        pts: [1.90, 1.87, 1.84, 1.82, 1.80], books: [1.80, 1.78, 1.81, 1.79],
+        rest: [6, 6], lineup: [88, 84], inj: [1, 2], load14: [2, 2]
+      },
+      {
+        id: "l1_mon_ang", date: "2026-12-05", time: "21:45", league: "Лига 1", status: "21:45 EET",
+        match: "Монако — Анже", outcome: "Фора -1.0",
+        pts: [1.88, 1.85, 1.82, 1.79, 1.77], books: [1.77, 1.75, 1.78, 1.76],
+        rest: [5, 6], lineup: [90, 83], inj: [2, 2], load14: [3, 2]
+      },
+      {
+        id: "epl_tot_ars", date: "2026-12-06", time: "18:30", league: "АПЛ", status: "Завтра 18:30",
+        match: "Тоттенхэм — Арсенал", outcome: "Ничья (X)",
+        pts: [3.65, 3.58, 3.52, 3.48, 3.45], books: [3.45, 3.42, 3.47, 3.44],
+        rest: [7, 7], lineup: [88, 91], inj: [2, 1], load14: [2, 2]
       }
     ];
 
-    const MARKET_PRESETS = {
-      TM: { label: "ТМ", pts: [2.04, 2.00, 1.96, 1.94, 1.92], books: [1.92, 1.90, 1.94, 1.89] },
-      TB: { label: "ТБ", pts: [1.98, 1.95, 1.92, 1.89, 1.87], books: [1.87, 1.85, 1.88, 1.86] },
-      DRAW: { label: "Ничья (X)", pts: [3.72, 3.64, 3.58, 3.54, 3.50], books: [3.50, 3.45, 3.52, 3.48] },
-      HANDICAP: { label: "Фора", pts: [1.96, 1.93, 1.90, 1.88, 1.86], books: [1.86, 1.84, 1.87, 1.85] },
-      WIN: { label: "Победа", pts: [1.78, 1.74, 1.71, 1.68, 1.66], books: [1.66, 1.64, 1.67, 1.65] }
+    const OUTCOME_PRESETS = {
+      "ТБ 2.5": { pts: [1.98, 1.95, 1.92, 1.90, 1.88], books: [1.88, 1.86, 1.90, 1.85] },
+      "ТМ 2.5": { pts: [2.04, 2.00, 1.96, 1.94, 1.92], books: [1.92, 1.90, 1.94, 1.89] },
+      "Ничья (X)": { pts: [3.72, 3.64, 3.58, 3.54, 3.50], books: [3.50, 3.45, 3.52, 3.48] },
+      "Фора -1.0": { pts: [1.96, 1.93, 1.90, 1.88, 1.86], books: [1.86, 1.84, 1.87, 1.85] },
+      "Победа К1": { pts: [1.78, 1.74, 1.71, 1.68, 1.66], books: [1.66, 1.64, 1.67, 1.65] }
     };
 
     const INITIAL_PEERS = [
-      { match: "Борнмут — Брайтон", league: "АПЛ", market: "TM", openOdd: 2.05, closeOdd: 1.90, hit: true },
-      { match: "Болонья — Эмполи", league: "Серия А", market: "TM", openOdd: 1.96, closeOdd: 1.82, hit: true },
-      { match: "Реймс — Страсбург", league: "Лига 1", market: "TM", openOdd: 1.85, closeOdd: 1.95, hit: false },
-      { match: "Хетафе — Мальорка", league: "Ла Лига", market: "TM", openOdd: 1.92, closeOdd: 1.78, hit: true },
-      { match: "Айнтрахт — Штутгарт", league: "Бундеслига", market: "TB", openOdd: 1.99, closeOdd: 1.85, hit: true },
-      { match: "Астон Вилла — Эвертон", league: "АПЛ", market: "DRAW", openOdd: 3.70, closeOdd: 3.50, hit: true },
-      { match: "Торино — Удинезе", league: "Серия А", market: "DRAW", openOdd: 3.48, closeOdd: 3.30, hit: true },
-      { match: "Лилль — Ницца", league: "Лига 1", market: "HANDICAP", openOdd: 1.98, closeOdd: 1.88, hit: true },
-      { match: "Сосьедад — Бетис", league: "Ла Лига", market: "WIN", openOdd: 1.82, closeOdd: 1.70, hit: true }
+      { match: "Борнмут — Брайтон", league: "АПЛ", outcome: "ТБ 2.5", openOdd: 2.00, closeOdd: 1.89, hit: true },
+      { match: "Айнтрахт — Штутгарт", league: "Бундеслига", outcome: "ТБ 2.5", openOdd: 1.97, closeOdd: 1.86, hit: true },
+      { match: "Севилья — Жирона", league: "Ла Лига", outcome: "ТБ 2.5", openOdd: 1.82, closeOdd: 1.94, hit: false },
+      { match: "Лацио — Фиорентина", league: "Серия А", outcome: "ТБ 2.5", openOdd: 1.95, closeOdd: 1.87, hit: true },
+      { match: "Болонья — Эмполи", league: "Серия А", outcome: "ТМ 2.5", openOdd: 2.02, closeOdd: 1.90, hit: true },
+      { match: "Хетафе — Мальорка", league: "Ла Лига", outcome: "ТМ 2.5", openOdd: 2.05, closeOdd: 1.92, hit: true },
+      { match: "Астон Вилла — Эвертон", league: "АПЛ", outcome: "Ничья (X)", openOdd: 3.70, closeOdd: 3.50, hit: true },
+      { match: "Лилль — Ницца", league: "Лига 1", outcome: "Фора -1.0", openOdd: 1.98, closeOdd: 1.88, hit: true },
+      { match: "Сосьедад — Бетис", league: "Ла Лига", outcome: "Победа К1", openOdd: 1.76, closeOdd: 1.66, hit: true }
     ];
 
-    let currentMarket = "DRAW";
-    let selectedFixtureId = CALENDAR_FIXTURES[0].id;
+    let fixtures = DEFAULT_FIXTURES.slice();
+    let selectedFixtureId = fixtures[0].id;
     let peers = [];
+
+    function normOutcome(str) {
+      return String(str || "").trim().toLowerCase().replace(/\s+/g, " ");
+    }
+
+    function calcMovePct(openOdd, closeOdd) {
+      if (!openOdd || openOdd <= 0) return 0;
+      return ((closeOdd - openOdd) / openOdd) * 100;
+    }
+
+    function calcCompositeSimilarity(curOpen, curClose, peerOpen, peerClose) {
+      if (!curClose || !peerClose) return { total: 0, oddSim: 0, shiftSim: 0, curShiftPct: 0, peerShiftPct: 0 };
+      const denom = Math.max(curClose, peerClose);
+      const oddSim = Math.max(0, Math.min(100, (1 - Math.abs(curClose - peerClose) / denom) * 100));
+
+      const curShiftPct = calcMovePct(curOpen, curClose);
+      const peerShiftPct = calcMovePct(peerOpen, peerClose);
+      const shiftGap = Math.abs(curShiftPct - peerShiftPct);
+      const shiftSim = Math.max(0, Math.min(100, (1 - shiftGap / 15.0) * 100));
+
+      const total = 0.65 * oddSim + 0.35 * shiftSim;
+      return { total, oddSim, shiftSim, curShiftPct, peerShiftPct };
+    }
+
+    function normalizeFixture(raw, idx) {
+      const closeV = parseFloat(raw.closeOdd ?? raw.odd ?? (Array.isArray(raw.pts) ? raw.pts[4] : 1.88)) || 1.88;
+      const openV = parseFloat(raw.openOdd ?? (Array.isArray(raw.pts) ? raw.pts[0] : (closeV * 1.05).toFixed(2))) || closeV;
+      const pts = Array.isArray(raw.pts) && raw.pts.length === 5
+        ? raw.pts.map(x => parseFloat(x) || closeV)
+        : [
+            openV,
+            Number((openV + (closeV - openV) * 0.25).toFixed(2)),
+            Number((openV + (closeV - openV) * 0.55).toFixed(2)),
+            Number((openV + (closeV - openV) * 0.80).toFixed(2)),
+            closeV
+          ];
+      const books = Array.isArray(raw.books) && raw.books.length === 4
+        ? raw.books.map(x => parseFloat(x) || closeV)
+        : [closeV, Number((closeV * 0.99).toFixed(2)), Number((closeV * 1.01).toFixed(2)), Number((closeV * 0.985).toFixed(2))];
+
+      return {
+        id: String(raw.id || `api_fx_${idx}`),
+        date: String(raw.date || $("calDate").value || "2026-12-05"),
+        time: String(raw.time || "20:00"),
+        status: String(raw.status || raw.time || ""),
+        league: String(raw.league || "АПЛ"),
+        match: String(raw.match || raw.title || `Матч #${idx + 1}`),
+        outcome: String(raw.outcome || raw.market || "ТБ 2.5"),
+        pts,
+        books,
+        rest: Array.isArray(raw.rest) && raw.rest.length === 2 ? raw.rest : [5, 5],
+        lineup: Array.isArray(raw.lineup) && raw.lineup.length === 2 ? raw.lineup : [88, 88],
+        inj: Array.isArray(raw.inj) && raw.inj.length === 2 ? raw.inj : [1, 1],
+        load14: Array.isArray(raw.load14) && raw.load14.length === 2 ? raw.load14 : [2, 2]
+      };
+    }
+
+    function saveFixturesCache() {
+      try { localStorage.setItem(FIXTURES_KEY, JSON.stringify(fixtures)); } catch (_) {}
+    }
+
+    function loadFixturesCache() {
+      try {
+        const raw = localStorage.getItem(FIXTURES_KEY);
+        const parsed = raw ? JSON.parse(raw) : null;
+        if (Array.isArray(parsed) && parsed.length) {
+          fixtures = parsed.map(normalizeFixture);
+          selectedFixtureId = fixtures[0].id;
+        }
+      } catch (_) {}
+    }
+
+    async function loadFixturesFromApi() {
+      const baseUrl = $("apiUrlInp").value.trim();
+      if (!baseUrl) {
+        renderFixtures();
+        return;
+      }
+
+      $("fetchApiBtn").textContent = "...";
+      try {
+        const sep = baseUrl.includes("?") ? "&" : "?";
+        const lg = encodeURIComponent($("leagueSel").value);
+        const dt = encodeURIComponent($("calDate").value);
+        const url = `${baseUrl}${sep}league=${lg}&date=${dt}`;
+        const resp = await fetch(url, { cache: "no-store" });
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        const data = await resp.json();
+        const arr = Array.isArray(data) ? data : (Array.isArray(data.fixtures) ? data.fixtures : []);
+        if (arr.length) {
+          fixtures = arr.map(normalizeFixture);
+          selectedFixtureId = fixtures[0].id;
+          saveFixturesCache();
+          applyFixture(fixtures[0]);
+        }
+      } catch (_) {
+        renderFixtures();
+      } finally {
+        $("fetchApiBtn").textContent = "Загрузить";
+        saveState();
+      }
+    }
 
     function loadPeers() {
       try {
-        const raw = localStorage.getItem(STORAGE_KEY);
+        const raw = localStorage.getItem(PEERS_KEY);
         const parsed = raw ? JSON.parse(raw) : null;
         peers = Array.isArray(parsed) && parsed.length ? parsed : INITIAL_PEERS.slice();
       } catch (_) {
@@ -582,7 +755,62 @@
     }
 
     function savePeers() {
-      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(peers)); } catch (_) {}
+      try { localStorage.setItem(PEERS_KEY, JSON.stringify(peers)); } catch (_) {}
+    }
+
+    function saveState() {
+      try {
+        const st = {
+          apiUrl: $("apiUrlInp").value,
+          selectedFixtureId,
+          dateMode: $("dateMode").value,
+          calDate: $("calDate").value,
+          leagueSel: $("leagueSel").value,
+          matchInp: $("matchInp").value,
+          outcomeInp: $("outcomeInp").value,
+          bkSel: $("bkSel").value,
+          marginPctInp: $("marginPctInp").value,
+          books: [$("oGGBET").value, $("oVBET").value, $("oBETKING").value, $("oBETON").value],
+          pts: [$("p0").value, $("p1").value, $("p2").value, $("p3").value, $("p4").value],
+          rest: [$("rest1").value, $("rest2").value],
+          lineup: [$("lineup1").value, $("lineup2").value],
+          inj: [$("inj1").value, $("inj2").value],
+          load14: [$("load14_1").value, $("load14_2").value]
+        };
+        localStorage.setItem(STATE_KEY, JSON.stringify(st));
+      } catch (_) {}
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STATE_KEY);
+        if (!raw) return false;
+        const st = JSON.parse(raw);
+        if (!st) return false;
+        if (typeof st.apiUrl === "string") $("apiUrlInp").value = st.apiUrl;
+        if (st.dateMode) $("dateMode").value = st.dateMode;
+        if (st.calDate) $("calDate").value = st.calDate;
+        if (st.leagueSel) $("leagueSel").value = st.leagueSel;
+        if (st.selectedFixtureId) selectedFixtureId = st.selectedFixtureId;
+        if (st.matchInp) $("matchInp").value = st.matchInp;
+        if (st.outcomeInp) $("outcomeInp").value = st.outcomeInp;
+        if (st.bkSel) $("bkSel").value = st.bkSel;
+        if (st.marginPctInp) $("marginPctInp").value = st.marginPctInp;
+        if (Array.isArray(st.books)) {
+          ["oGGBET", "oVBET", "oBETKING", "oBETON"].forEach((id, i) => { if (st.books[i] != null) $(id).value = st.books[i]; });
+        }
+        if (Array.isArray(st.pts)) {
+          ["p0", "p1", "p2", "p3", "p4"].forEach((id, i) => { if (st.pts[i] != null) $(id).value = st.pts[i]; });
+        }
+        if (Array.isArray(st.rest)) { $("rest1").value = st.rest[0]; $("rest2").value = st.rest[1]; }
+        if (Array.isArray(st.lineup)) { $("lineup1").value = st.lineup[0]; $("lineup2").value = st.lineup[1]; }
+        if (Array.isArray(st.inj)) { $("inj1").value = st.inj[0]; $("inj2").value = st.inj[1]; }
+        if (Array.isArray(st.load14)) { $("load14_1").value = st.load14[0]; $("load14_2").value = st.load14[1]; }
+        syncOutcomeButtons();
+        return true;
+      } catch (_) {
+        return false;
+      }
     }
 
     function numVal(id, fb = 0) {
@@ -590,24 +818,30 @@
       return isNaN(v) ? fb : v;
     }
 
-    function setActiveMarketButton(mk) {
-      currentMarket = mk;
-      document.querySelectorAll(".mk-btn").forEach(b => b.classList.toggle("active", b.dataset.market === mk));
+    function syncOutcomeButtons() {
+      const cur = normOutcome($("outcomeInp").value);
+      document.querySelectorAll(".mk-btn").forEach(b => {
+        b.classList.toggle("active", normOutcome(b.dataset.outcome) === cur);
+      });
     }
 
     function getFilteredFixtures() {
       const lg = $("leagueSel").value;
       const dt = $("calDate").value;
-      let list = CALENDAR_FIXTURES.filter(f => (lg === "ALL" || f.league === lg));
-      const exactDate = list.filter(f => f.date === dt);
-      return exactDate.length ? exactDate : list;
+      const mode = $("dateMode").value;
+      return fixtures.filter(f => {
+        const leagueOk = (lg === "ALL" || f.league === lg);
+        const dateOk = (mode === "ALL_DATES") || (!dt || f.date === dt);
+        return leagueOk && dateOk;
+      });
     }
 
     function applyFixture(fx) {
       if (!fx) return;
       selectedFixtureId = fx.id;
       $("matchInp").value = fx.match;
-      setActiveMarketButton(fx.market);
+      $("outcomeInp").value = fx.outcome;
+      syncOutcomeButtons();
       ["p0", "p1", "p2", "p3", "p4"].forEach((id, i) => { $(id).value = fx.pts[i]; });
       $("oGGBET").value = fx.books[0]; $("oVBET").value = fx.books[1];
       $("oBETKING").value = fx.books[2]; $("oBETON").value = fx.books[3];
@@ -616,6 +850,7 @@
       $("inj1").value = fx.inj[0]; $("inj2").value = fx.inj[1];
       $("load14_1").value = fx.load14[0]; $("load14_2").value = fx.load14[1];
       renderFixtures();
+      saveState();
       updateAll();
     }
 
@@ -625,7 +860,7 @@
 
       if (!list.length) {
         $("fixtureSelect").innerHTML = `<option value="">Нет матчей</option>`;
-        $("fixtureList").innerHTML = `<div style="font-size:11.5px; color:var(--muted);">По выбранному фильтру матчей нет — смените лигу или дату.</div>`;
+        $("fixtureList").innerHTML = `<div style="font-size:11.5px; color:var(--muted);">По фильтру матчей нет — выберите «Все даты» или измените лигу/дату.</div>`;
         return;
       }
 
@@ -634,20 +869,19 @@
       }
 
       $("fixtureSelect").innerHTML = list.map(f =>
-        `<option value="${f.id}" ${f.id === selectedFixtureId ? "selected" : ""}>${f.time} • ${f.match} (${f.league})</option>`
+        `<option value="${f.id}" ${f.id === selectedFixtureId ? "selected" : ""}>${f.date.slice(5)} ${f.time} • ${f.match} (${f.outcome})</option>`
       ).join("");
 
       $("fixtureList").innerHTML = list.map(f => {
         const isSel = f.id === selectedFixtureId;
-        const mLbl = MARKET_PRESETS[f.market]?.label || f.market;
         return `
           <div class="fx-item ${isSel ? "selected" : ""}" onclick="selectFixtureById('${f.id}')">
             <div class="fx-top">
               <span>${f.match}</span>
-              <span class="pill ${isSel ? "pill-up" : "pill-info"}">${mLbl} ${f.pts[4].toFixed(2)}</span>
+              <span class="pill ${isSel ? "pill-up" : "pill-info"}">${f.outcome} ${f.pts[4].toFixed(2)}</span>
             </div>
             <div class="fx-meta">
-              <span>${f.league} • ${f.date} ${f.time}</span>
+              <span>${f.league} • ${f.date} ${f.status || f.time}</span>
               <span>Откр. ${f.pts[0].toFixed(2)} → Закр. ${f.pts[4].toFixed(2)}</span>
             </div>
           </div>
@@ -656,42 +890,37 @@
     }
 
     function selectFixtureById(id) {
-      const fx = CALENDAR_FIXTURES.find(f => f.id === id);
+      const fx = fixtures.find(f => f.id === id);
       if (fx) applyFixture(fx);
     }
 
     function getSeries() {
       return ["p0", "p1", "p2", "p3", "p4"].map(id => {
         const v = parseFloat($(id).value);
-        return (!isNaN(v) && v > 1.0) ? v : 1.90;
+        return (!isNaN(v) && v > 1.0) ? v : 1.88;
       });
     }
 
-    function calcSim(a, b) {
-      if (!a || !b) return 0;
-      return Math.max(0, Math.min(100, (1 - Math.abs(a - b) / a) * 100));
-    }
-
-    function moveDir(openV, closeV) {
-      const d = closeV - openV;
-      if (d < -0.025) return "DOWN";
-      if (d > 0.025) return "UP";
-      return "FLAT";
-    }
-
-    function classifyCurveShape(pts) {
+    function analyzeCurve(pts) {
       const totalDelta = pts[4] - pts[0];
       const lateDelta = pts[4] - pts[2];
       const earlyDelta = pts[2] - pts[0];
       const minV = Math.min(...pts);
       const maxV = Math.max(...pts);
 
-      if (pts[4] > minV + 0.04 && totalDelta < 0) return { label: "Отскок после падения", boost: 0.5 };
-      if (totalDelta < -0.05 && Math.abs(lateDelta) > Math.abs(earlyDelta) * 1.15) return { label: "Резкий провал к закрытию", boost: 2.5 };
-      if (totalDelta < -0.04) return { label: "Плавное снижение кэфа", boost: 1.5 };
-      if (totalDelta > 0.05 && pts[4] < maxV - 0.03) return { label: "Откат после роста", boost: 0.5 };
-      if (totalDelta > 0.04) return { label: "Рост коэффициента", boost: -1.5 };
-      return { label: "Ровная линия", boost: 0 };
+      const stepDiffs = [];
+      for (let i = 1; i < pts.length; i++) stepDiffs.push(Math.abs(pts[i] - pts[i - 1]));
+      const avgStep = stepDiffs.reduce((a, b) => a + b, 0) / stepDiffs.length;
+      const volPct = pts[4] > 0 ? (avgStep / pts[4]) * 100 : 0;
+
+      let shape = { label: "Ровное движение", boost: 0 };
+      if (pts[4] > minV + 0.04 && totalDelta < 0) shape = { label: "Отскок после падения кэфа", boost: 0.6 };
+      else if (totalDelta < -0.04 && Math.abs(lateDelta) > Math.abs(earlyDelta) * 1.1) shape = { label: "Резкий провал кэфа к закрытию", boost: 2.8 };
+      else if (totalDelta < -0.03) shape = { label: "Уверенный прогруз (падение кэфа)", boost: 1.8 };
+      else if (totalDelta > 0.04 && pts[4] < maxV - 0.03) shape = { label: "Откат после роста кэфа", boost: 0.6 };
+      else if (totalDelta > 0.03) shape = { label: "Рост кэфа (отток/ослабление)", boost: -1.8 };
+
+      return { ...shape, volPct };
     }
 
     function drawCurve(pts) {
@@ -750,11 +979,11 @@
       });
     }
 
-    function calcFactorsDelta(market) {
-      const r1 = numVal("rest1", 4), r2 = numVal("rest2", 4);
-      const l1 = numVal("lineup1", 85), l2 = numVal("lineup2", 85);
-      const i1 = numVal("inj1", 1), i2 = numVal("inj2", 1);
-      const m1 = numVal("load14_1", 3), m2 = numVal("load14_2", 3);
+    function calcFactorsDelta(outcomeNorm) {
+      const r1 = numVal("rest1", 6), r2 = numVal("rest2", 6);
+      const l1 = numVal("lineup1", 90), l2 = numVal("lineup2", 88);
+      const i1 = numVal("inj1", 1), i2 = numVal("inj2", 2);
+      const m1 = numVal("load14_1", 2), m2 = numVal("load14_2", 2);
 
       const fatigueScore = ((r1 - r2) * 1.1) - ((m1 - m2) * 1.4);
       const squadScore = ((l1 - l2) * 0.14) - ((i1 - i2) * 1.6);
@@ -762,80 +991,96 @@
       const minRest = Math.min(r1, r2);
       const maxLoad = Math.max(m1, m2);
 
-      let marketDelta = 0;
-      if (market === "WIN" || market === "HANDICAP") {
-        marketDelta = (fatigueScore + squadScore) * 0.65;
-      } else if (market === "TM") {
-        if (minRest <= 3 || maxLoad >= 4) marketDelta += 3.0;
-        if (totalInj >= 4) marketDelta += 2.0;
-        if (l1 < 75 || l2 < 75) marketDelta += 1.5;
-      } else if (market === "TB") {
-        if (minRest <= 3 || maxLoad >= 4) marketDelta -= 2.5;
-        if (totalInj >= 4) marketDelta -= 2.0;
-        if (r1 >= 5 && r2 >= 5 && totalInj <= 2) marketDelta += 2.0;
-      } else if (market === "DRAW") {
-        if (Math.abs(fatigueScore + squadScore) < 2.0) marketDelta += 2.0;
-        if (minRest <= 3) marketDelta += 1.2;
+      let delta = 0;
+      if (outcomeNorm.includes("побед") || outcomeNorm.includes("фор")) {
+        delta = (fatigueScore + squadScore) * 0.65;
+      } else if (outcomeNorm.includes("тм")) {
+        if (minRest <= 3 || maxLoad >= 4) delta += 2.5;
+        if (totalInj >= 4) delta += 1.5;
+        if (l1 < 75 || l2 < 75) delta += 1.2;
+      } else if (outcomeNorm.includes("тб")) {
+        if (minRest <= 3 || maxLoad >= 4) delta -= 2.0;
+        if (totalInj >= 4) delta -= 1.5;
+        if (r1 >= 5 && r2 >= 5 && totalInj <= 2) delta += 1.8;
+      } else if (outcomeNorm.includes("нич")) {
+        if (Math.abs(fatigueScore + squadScore) < 2.0) delta += 1.8;
+        if (minRest <= 3) delta += 1.0;
       }
 
       const summary =
         `Отдых: К1 ${r1}д / К2 ${r2}д (14д: ${m1}/${m2} игр) | ` +
         `Старт: К1 ${l1}% / К2 ${l2}% | Травмы: К1 ${i1} / К2 ${i2}`;
 
-      return { marketDelta, summary };
+      return { delta, summary };
     }
 
-    function updateAll() {
+    function updateAll(syncFromBk = false) {
+      syncOutcomeButtons();
       const bk = $("bkSel").value;
       $("bkLabel").textContent = bk;
-      const mInfo = MARKET_PRESETS[currentMarket] || MARKET_PRESETS.TM;
+
+      const outcomeText = $("outcomeInp").value.trim() || "ТБ 2.5";
+      const outcomeNorm = normOutcome(outcomeText);
+
+      const bkMap = {
+        GGBET: numVal("oGGBET", 1.88),
+        VBET: numVal("oVBET", 1.86),
+        BETKING: numVal("oBETKING", 1.90),
+        BETON: numVal("oBETON", 1.85)
+      };
+      const bkVals = Object.values(bkMap).filter(v => v > 1.0);
+      const avgBk = bkVals.length ? bkVals.reduce((a, b) => a + b, 0) / bkVals.length : numVal("p4", 1.88);
+      const selectedBkOdd = bkMap[bk] > 1.0 ? bkMap[bk] : avgBk;
+
+      if (syncFromBk) {
+        $("p4").value = selectedBkOdd.toFixed(2);
+      }
 
       const pts = getSeries();
       const openOdd = pts[0];
       const closeOdd = pts[pts.length - 1];
       const diff = closeOdd - openOdd;
-      const diffPct = openOdd > 0 ? (diff / openOdd) * 100 : 0;
+      const diffPct = calcMovePct(openOdd, closeOdd);
 
-      const fairOdd = closeOdd * 1.05;
+      const marginFactor = 1 + Math.max(0, numVal("marginPctInp", 5.0)) / 100;
+      const fairProb = Math.min(95, Math.max(2, ((1 / closeOdd) / marginFactor) * 100));
+
       $("openOddVal").textContent = openOdd.toFixed(2);
       $("closeOddVal").textContent = closeOdd.toFixed(2);
-      $("fairOddSub").textContent = `Без ~5% маржи: ~${fairOdd.toFixed(2)}`;
+      $("avgBkSub").textContent = `Средн. БК: ${avgBk.toFixed(2)}`;
       $("ocDeltaVal").textContent = `${diff >= 0 ? "+" : ""}${diff.toFixed(2)}`;
       $("ocDeltaVal").style.color = diff < -0.01 ? "var(--green)" : diff > 0.01 ? "var(--amber)" : "var(--text)";
       $("ocDeltaPct").textContent = `${diffPct >= 0 ? "+" : ""}${diffPct.toFixed(1)}%`;
 
+      const curve = analyzeCurve(pts);
+      $("curveShapeBadge").textContent = curve.label;
       drawCurve(pts);
 
-      const shape = classifyCurveShape(pts);
-      $("curveShapeBadge").textContent = `Форма: ${shape.label}`;
-
-      const targetDir = moveDir(openOdd, closeOdd);
-      const matched = peers
-        .filter(p => p.market === currentMarket)
+      const matched85 = peers
+        .filter(p => normOutcome(p.outcome) === outcomeNorm)
         .map(p => {
-          const sim = calcSim(closeOdd, Number(p.closeOdd));
-          const pDir = moveDir(Number(p.openOdd), Number(p.closeOdd));
-          const sameDir = pDir === targetDir;
-          const weight = (sim / 100) * (sameDir ? 1.25 : 0.85);
-          return { ...p, sim, sameDir, weight };
+          const simInfo = calcCompositeSimilarity(openOdd, closeOdd, Number(p.openOdd), Number(p.closeOdd));
+          const weight = (simInfo.total / 100) * (simInfo.shiftSim / 100 >= 0.7 ? 1.25 : 0.9);
+          return { ...p, ...simInfo, weight };
         })
-        .filter(p => p.sim >= 80)
-        .sort((a, b) => b.weight - a.weight);
+        .filter(p => p.total >= MIN_SIMILARITY)
+        .sort((a, b) => b.total - a.total);
 
-      if (!matched.length) {
-        $("analogList").innerHTML = `<div style="font-size:11.5px; color:var(--muted);">Нет аналогов по рынку ${mInfo.label} со сходством ≥ 80%.</div>`;
-        $("analogBadge").textContent = "Аналогов: 0";
+      if (!matched85.length) {
+        $("analogList").innerHTML = `<div style="font-size:11.5px; color:var(--muted);">Нет аналогов по исходу «${outcomeText}» с общим сходством ≥ 85% (кэф + % сдвига O→C).</div>`;
+        $("analogBadge").textContent = "Аналогов ≥85%: 0";
       } else {
-        $("analogList").innerHTML = matched.map(m => {
+        $("analogList").innerHTML = matched85.map(m => {
           const dVal = Number(m.closeOdd) - Number(m.openOdd);
+          const pShiftStr = `${m.peerShiftPct >= 0 ? "+" : ""}${m.peerShiftPct.toFixed(1)}%`;
           return `
             <div class="peer-card">
               <div class="peer-top">
-                <strong>${m.match} <span style="color:var(--muted); font-weight:500;">(${m.league})</span></strong>
-                <span class="pill pill-info">Сходство ${m.sim.toFixed(1)}%</span>
+                <strong>${m.match} <span style="color:var(--muted); font-weight:500;">(${m.outcome})</span></strong>
+                <span class="pill pill-up">Сходство ${m.total.toFixed(1)}%</span>
               </div>
               <div style="display:flex; justify-content:space-between; color:var(--muted); margin-top:3px;">
-                <span>Откр. ${Number(m.openOdd).toFixed(2)} → Закр. ${Number(m.closeOdd).toFixed(2)} (${dVal >= 0 ? "+" : ""}${dVal.toFixed(2)}) • ${m.sameDir ? "сдвиг совпал" : "другой сдвиг"}</span>
+                <span>Откр. ${Number(m.openOdd).toFixed(2)} → Закр. ${Number(m.closeOdd).toFixed(2)} (${dVal >= 0 ? "+" : ""}${dVal.toFixed(2)}, ${pShiftStr}) • сдвиг ${m.shiftSim.toFixed(0)}%</span>
                 <span class="${m.hit ? "pill pill-up" : "pill pill-dn"}">${m.hit ? "Зашёл" : "Мимо"}</span>
               </div>
             </div>
@@ -843,62 +1088,103 @@
         }).join("");
       }
 
-      const fairProb = (1 / fairOdd) * 100;
-      let wSum = 0, wTot = 0, hits = 0, dirMatches = 0;
-      matched.forEach(m => {
+      let wSum = 0, wTot = 0, hits = 0, highShiftMatches = 0;
+      matched85.forEach(m => {
         wTot += m.weight;
         if (m.hit) { wSum += m.weight; hits += 1; }
-        if (m.sameDir) dirMatches += 1;
+        if (m.shiftSim >= 75) highShiftMatches += 1;
       });
-      const analogProb = wTot > 0 ? (wSum / wTot) * 100 : fairProb;
-      const hitPct = matched.length ? Math.round((hits / matched.length) * 100) : Math.round(fairProb);
-      $("analogBadge").textContent = matched.length ? `Аналогов: ${matched.length} (${hitPct}%)` : "Аналогов: 0";
 
-      const fac = calcFactorsDelta(currentMarket);
-      const totalAdj = fac.marketDelta + shape.boost;
-      $("factorsBadge").textContent = `Коррекция: ${totalAdj >= 0 ? "+" : ""}${totalAdj.toFixed(1)}%`;
+      const bayesPriorK = 1.5;
+      const analogProb = wTot > 0
+        ? ((wSum + bayesPriorK * (fairProb / 100)) / (wTot + bayesPriorK)) * 100
+        : fairProb;
 
-      const baseCombined = matched.length ? (analogProb * 0.55 + fairProb * 0.45) : fairProb;
-      const finalProb = Math.max(5, Math.min(95, baseCombined + totalAdj));
+      const rawHitPct = matched85.length ? Math.round((hits / matched85.length) * 100) : Math.round(fairProb);
+      $("analogBadge").textContent = matched85.length ? `Аналогов ≥85%: ${matched85.length} (${rawHitPct}%)` : "Аналогов ≥85%: 0";
+
+      const fac = calcFactorsDelta(outcomeNorm);
+      const totalAdj = fac.delta + curve.boost;
+      $("factorsBadge").textContent = `Факторы: ${totalAdj >= 0 ? "+" : ""}${totalAdj.toFixed(1)}%`;
+
+      const analogWeight = matched85.length >= 2 ? 0.65 : matched85.length === 1 ? 0.45 : 0;
+      const baseProb = (analogProb * analogWeight) + (fairProb * (1 - analogWeight));
+      const finalProb = Math.max(5, Math.min(92, baseProb + totalAdj));
+      const pWin = finalProb / 100;
+
+      const ev = (pWin * selectedBkOdd) - 1;
+      const evPct = ev * 100;
+      const fullKelly = selectedBkOdd > 1 ? Math.max(0, (pWin * selectedBkOdd - 1) / (selectedBkOdd - 1)) : 0;
+      const quarterKellyPct = (fullKelly * 0.25) * 100;
+
+      $("evVal").textContent = `${evPct >= 0 ? "+" : ""}${evPct.toFixed(1)}%`;
+      $("evVal").style.color = evPct > 1.5 ? "var(--green)" : evPct < -2.0 ? "var(--red)" : "var(--amber)";
+      $("kellySub").textContent = `Келли 0.25x: ${quarterKellyPct.toFixed(1)}%`;
 
       const leagueLabel = $("leagueSel").value === "ALL" ? "Топ-5" : $("leagueSel").value;
       const match = $("matchInp").value.trim() || "Выбранный матч";
-      const verdictLabel = finalProb >= 56
-        ? `Сильный сценарий по рынку «${mInfo.label}»`
-        : finalProb >= 46
-          ? `Рабочий сценарий по рынку «${mInfo.label}»`
-          : `Повышенный риск для рынка «${mInfo.label}»`;
+      const bkCompare = Object.entries(bkMap).map(([k, v]) => `${k} ${v.toFixed(2)}`).join(" | ");
+
+      const verdictLabel = evPct >= 3.0 && finalProb >= 45
+        ? `Положительный перевес по исходу «${outcomeText}»`
+        : finalProb >= 52
+          ? `Рабочий сценарий по исходу «${outcomeText}», перевес умеренный`
+          : `Низкий перевес / повышенный риск для «${outcomeText}»`;
 
       $("verdictBox").textContent =
-        `${$("calDate").value} | ${leagueLabel} | ${match} | БК: ${bk} | Рынок: ${mInfo.label}\n` +
-        `Линия: откр. ${openOdd.toFixed(2)} → закр. ${closeOdd.toFixed(2)} (${diff >= 0 ? "+" : ""}${diff.toFixed(2)}, ${shape.label})\n` +
-        `Аналоги ≥ 80% (кросс-лигово): ${matched.length} матчей (совпал сдвиг у ${dirMatches}), заход ${analogProb.toFixed(1)}%\n` +
+        `${$("calDate").value} | ${leagueLabel} | ${match}\n` +
+        `Исход: ${outcomeText} | БК (${bk}): ${selectedBkOdd.toFixed(2)} (средн. ${avgBk.toFixed(2)} | ${bkCompare})\n` +
+        `Сдвиг кэфа: откр. ${openOdd.toFixed(2)} → закр. ${closeOdd.toFixed(2)} (${diff >= 0 ? "+" : ""}${diff.toFixed(2)}, ${diffPct >= 0 ? "+" : ""}${diffPct.toFixed(1)}%) • ${curve.label}\n` +
+        `Аналоги ≥ 85% (кэф + % сдвига): ${matched85.length} (близкий % сдвига у ${highShiftMatches}), заход ${analogProb.toFixed(1)}%\n` +
         `${fac.summary}\n` +
-        `Итоговая оценка (${mInfo.label}): ${finalProb.toFixed(1)}% — ${verdictLabel}`;
+        `Итоговая вероятность: ${finalProb.toFixed(1)}% (честная линия ~${fairProb.toFixed(1)}%) | EV: ${evPct >= 0 ? "+" : ""}${evPct.toFixed(1)}% | Келли 0.25x: ${quarterKellyPct.toFixed(1)}%\n` +
+        `Вывод: ${verdictLabel}`;
+
+      saveState();
     }
+
+    function appendCurrentToPeers(hitBool) {
+      const pts = getSeries();
+      const m = $("matchInp").value.trim() || "Матч Топ-5";
+      const oc = $("outcomeInp").value.trim() || "ТБ 2.5";
+      const lg = $("leagueSel").value === "ALL" ? "АПЛ" : $("leagueSel").value;
+      peers.unshift({ match: m, league: lg, outcome: oc, openOdd: pts[0], closeOdd: pts[4], hit: hitBool });
+      savePeers();
+      updateAll();
+    }
+
+    $("fetchApiBtn").addEventListener("click", loadFixturesFromApi);
+
+    $("dateMode").addEventListener("change", () => {
+      renderFixtures();
+      const fx = fixtures.find(f => f.id === selectedFixtureId);
+      if (fx) applyFixture(fx);
+      else updateAll();
+    });
 
     $("calDate").addEventListener("change", () => {
       renderFixtures();
-      const fx = CALENDAR_FIXTURES.find(f => f.id === selectedFixtureId);
+      const fx = fixtures.find(f => f.id === selectedFixtureId);
       if (fx) applyFixture(fx);
       else updateAll();
     });
 
     $("leagueSel").addEventListener("change", () => {
       renderFixtures();
-      const fx = CALENDAR_FIXTURES.find(f => f.id === selectedFixtureId);
+      const fx = fixtures.find(f => f.id === selectedFixtureId);
       if (fx) applyFixture(fx);
       else updateAll();
     });
 
-    $("fixtureSelect").addEventListener("change", (e) => {
-      selectFixtureById(e.target.value);
-    });
+    $("fixtureSelect").addEventListener("change", (e) => selectFixtureById(e.target.value));
+
+    $("bkSel").addEventListener("change", () => updateAll(true));
 
     document.querySelectorAll(".mk-btn").forEach(btn => {
       btn.addEventListener("click", () => {
-        setActiveMarketButton(btn.dataset.market);
-        const pr = MARKET_PRESETS[currentMarket];
+        const oc = btn.dataset.outcome;
+        $("outcomeInp").value = oc;
+        const pr = OUTCOME_PRESETS[oc];
         if (pr) {
           ["p0", "p1", "p2", "p3", "p4"].forEach((id, i) => { $(id).value = pr.pts[i]; });
           $("oGGBET").value = pr.books[0]; $("oVBET").value = pr.books[1];
@@ -910,27 +1196,35 @@
 
     $("addPeerBtn").addEventListener("click", () => {
       const m = $("addPeerMatch").value.trim() || `Аналог #${peers.length + 1}`;
-      const lg = $("addPeerLeague").value.trim() || ($("leagueSel").value === "ALL" ? "АПЛ" : $("leagueSel").value);
+      const oc = $("addPeerOutcome").value.trim() || ($("outcomeInp").value.trim() || "ТБ 2.5");
       const closeOdd = parseFloat($("addPeerClose").value) || getSeries()[4];
       const openOdd = parseFloat($("addPeerOpen").value) || closeOdd;
       const hit = $("addPeerHit").value === "1";
-      peers.unshift({ match: m, league: lg, market: currentMarket, openOdd, closeOdd, hit });
+      peers.unshift({ match: m, league: $("leagueSel").value, outcome: oc, openOdd, closeOdd, hit });
       savePeers();
-      $("addPeerMatch").value = ""; $("addPeerLeague").value = ""; $("addPeerOpen").value = ""; $("addPeerClose").value = "";
+      $("addPeerMatch").value = ""; $("addPeerOutcome").value = ""; $("addPeerOpen").value = ""; $("addPeerClose").value = "";
       updateAll();
     });
 
+    $("logWinBtn").addEventListener("click", () => appendCurrentToPeers(true));
+    $("logLoseBtn").addEventListener("click", () => appendCurrentToPeers(false));
+
     $("resetBtn").addEventListener("click", () => {
+      fixtures = DEFAULT_FIXTURES.slice();
       peers = INITIAL_PEERS.slice();
+      saveFixturesCache();
       savePeers();
-      updateAll();
+      renderFixtures();
+      applyFixture(fixtures[0]);
     });
 
     document.querySelectorAll("input, select").forEach(el => {
-      if (["calDate", "leagueSel", "fixtureSelect"].includes(el.id)) return;
-      el.addEventListener("input", updateAll);
-      el.addEventListener("change", updateAll);
+      if (["dateMode", "calDate", "leagueSel", "fixtureSelect", "bkSel", "apiUrlInp"].includes(el.id)) return;
+      el.addEventListener("input", () => updateAll(false));
+      el.addEventListener("change", () => updateAll(false));
     });
+
+    $("apiUrlInp").addEventListener("change", saveState);
 
     $("copyBtn").addEventListener("click", async () => {
       try {
@@ -941,7 +1235,7 @@
     });
 
     $("sendBotBtn").addEventListener("click", () => {
-      const payload = JSON.stringify({ type: "ua_top5_curve_forecast", text: $("verdictBox").textContent });
+      const payload = JSON.stringify({ type: "ua_outcome85_forecast", text: $("verdictBox").textContent });
       if (tg && typeof tg.sendData === "function") tg.sendData(payload);
       else {
         navigator.clipboard?.writeText(payload).catch(() => {});
@@ -952,8 +1246,17 @@
 
     window.addEventListener("resize", () => drawCurve(getSeries()));
     loadPeers();
+    loadFixturesCache();
+    const restored = loadState();
     renderFixtures();
-    applyFixture(CALENDAR_FIXTURES[0]);
+    if (!restored) {
+      applyFixture(fixtures[0]);
+    } else {
+      updateAll(false);
+    }
+    if ($("apiUrlInp").value.trim()) {
+      loadFixturesFromApi();
+    }
   </script>
 </body>
 </html>
